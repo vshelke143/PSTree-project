@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSTree — Process Tree Viewer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0b0f17; --surf:#111620; --surf2:#161d2e; --surf3:#1e2638;
+  --bdr:#232d42; --bdr2:#2e3a56; --bdr3:#3d4d70;
+  --txt:#d8e0f0; --txt2:#6b7fa0; --txt3:#3a4560;
+  --acc:#3b82f6; --acc2:#1d4ed8;
+  --red:#ef4444; --red2:#b91c1c;
+  --init-bg:#160f3a; --init-bd:#5b3fd4; --init-tx:#c4b4ff;
+  --sys-bg:#0b2216;  --sys-bd:#166534;  --sys-tx:#4ade80;
+  --usr-bg:#0a1930;  --usr-bd:#1e4080;  --usr-tx:#60a5fa;
+  --svc-bg:#1a1228;  --svc-bd:#4a2888;  --svc-tx:#c084fc;
+  --kern-bg:#111318; --kern-bd:#252830; --kern-tx:#4a5270;
+  --s-R-bg:#14532d; --s-R-tx:#4ade80;
+  --s-S-bg:#1e3a5f; --s-S-tx:#60a5fa;
+  --s-D-bg:#4a2a00; --s-D-tx:#fb923c;
+  --s-Z-bg:#4a1010; --s-Z-tx:#f87171;
+  --s-I-bg:#111318; --s-I-tx:#4b5563;
+  --line:#2a3a5a;
+}
+[data-theme="light"] {
+  --bg:#f0f3fa; --surf:#fff; --surf2:#eaeef8; --surf3:#e0e6f4;
+  --bdr:#d0d8ec; --bdr2:#b8c4dc; --bdr3:#90a0c0;
+  --txt:#0c1426; --txt2:#445070; --txt3:#9aa8c8; --acc:#2563eb; --acc2:#1d4ed8;
+  --red:#dc2626; --red2:#991b1b;
+  --init-bg:#edeaff; --init-bd:#7c3aed; --init-tx:#4c1d95;
+  --sys-bg:#dcfce7;  --sys-bd:#16a34a;  --sys-tx:#14532d;
+  --usr-bg:#dbeafe;  --usr-bd:#2563eb;  --usr-tx:#1e3a8a;
+  --svc-bg:#f3e8ff;  --svc-bd:#7c3aed;  --svc-tx:#581c87;
+  --kern-bg:#f1f3f8; --kern-bd:#c0c8dc; --kern-tx:#6070a0;
+  --s-R-bg:#bbf7d0; --s-R-tx:#14532d;
+  --s-S-bg:#bfdbfe; --s-S-tx:#1e3a8a;
+  --s-D-bg:#fed7aa; --s-D-tx:#7c2d12;
+  --s-Z-bg:#fecaca; --s-Z-tx:#7f1d1d;
+  --s-I-bg:#e5e7eb; --s-I-tx:#374151;
+  --line:#b8c4dc;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{min-height:100%;background:var(--bg);color:var(--txt);font-family:'IBM Plex Sans',sans-serif;font-size:14px;}
+body{padding-bottom:60px;}
+
+/* ── HEADER ── */
+#hdr{
+  position:sticky;top:0;z-index:100;
+  height:52px;background:var(--surf);border-bottom:1.5px solid var(--bdr);
+  display:flex;align-items:center;padding:0 16px;gap:0;flex-shrink:0;overflow-x:auto;
+}
+.logo{display:flex;align-items:center;gap:9px;padding-right:16px;border-right:1px solid var(--bdr);margin-right:0;flex-shrink:0;}
+.logo-icon{width:30px;height:30px;border-radius:6px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:11px;color:#fff;letter-spacing:-1px;}
+.logo-name{font-weight:700;font-size:13px;}
+.logo-sub{font-size:10px;color:var(--txt3);}
+
+.tg{display:flex;align-items:center;gap:5px;padding:0 10px;flex-shrink:0;border-right:1px solid var(--bdr);}
+.tg:last-child{border-right:none;margin-left:auto;}
+.tg-lbl{font-size:10px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;}
+
+button{
+  font-family:'IBM Plex Sans',sans-serif;font-size:12px;font-weight:500;
+  height:28px;padding:0 10px;border-radius:5px;
+  border:1px solid var(--bdr2);background:var(--surf2);color:var(--txt2);
+  cursor:pointer;transition:all .14s;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:4px;
+}
+button:hover{background:var(--bdr2);color:var(--txt);border-color:var(--bdr3);}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;}
+button.sq{padding:0 8px;font-size:16px;font-weight:400;}
+button.danger{background:var(--red2);border-color:var(--red);color:#fff;}
+button.danger:hover{background:var(--red);border-color:var(--red);}
+
+.sw{position:relative;}
+.sw svg{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--txt3);pointer-events:none;}
+.sw input{
+  font-family:'IBM Plex Mono',monospace;font-size:12px;height:28px;
+  padding:0 28px 0 28px;width:200px;
+  background:var(--surf2);border:1px solid var(--bdr2);border-radius:5px;
+  color:var(--txt);outline:none;transition:border-color .14s,box-shadow .14s;
+}
+.sw input:focus{border-color:var(--acc);box-shadow:0 0 0 2px rgba(59,130,246,.12);}
+.sw input::placeholder{color:var(--txt3);}
+.sw-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--txt3);cursor:pointer;padding:2px;font-size:14px;height:auto;display:none;}
+.sw-clear.show{display:flex;}
+.sw-count{position:absolute;right:26px;top:50%;transform:translateY(-50%);font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--acc);white-space:nowrap;pointer-events:none;}
+
+/* ── STATUS BAR ── */
+#sb{
+  height:26px;background:var(--surf2);border-bottom:1px solid var(--bdr);
+  display:flex;align-items:center;padding:0 16px;flex-shrink:0;
+  font-family:'IBM Plex Mono',monospace;font-size:11px;overflow-x:auto;
+}
+.sb-left{display:flex;align-items:center;gap:7px;flex-shrink:0;}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.dot.live{background:#22c55e;box-shadow:0 0 5px #22c55e80;}
+.dot.offline{background:#f59e0b;}
+.dot.loading{background:var(--txt3);animation:blink 1.2s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.sb-msg{color:var(--txt2);}
+.sb-msg.live{color:#4ade80;}
+.sb-msg.offline{color:#fb923c;}
+.sb-right{display:flex;align-items:center;margin-left:auto;flex-shrink:0;}
+.sb-stat{display:flex;align-items:center;gap:4px;padding:0 10px;border-left:1px solid var(--bdr);color:var(--txt3);white-space:nowrap;}
+.sb-stat b{color:var(--txt2);}
+.sb-stat b.run{color:#4ade80;}
+.sb-stat b.zmb{color:#f87171;}
+
+/* ── LEGEND ── */
+#leg{
+  height:30px;background:var(--surf);border-bottom:1px solid var(--bdr);
+  display:flex;align-items:center;padding:0 16px;flex-shrink:0;overflow-x:auto;
+}
+.lg{display:flex;align-items:center;gap:8px;padding:0 10px;flex-shrink:0;}
+.lg+.lg{border-left:1px solid var(--bdr);}
+.lg-title{font-size:10px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;}
+.lg-item{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--txt2);white-space:nowrap;}
+.chip{display:inline-flex;align-items:center;height:15px;padding:0 5px;border-radius:3px;border:1px solid transparent;font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:700;}
+
+/* ── TREE AREA ── */
+#tree-wrap{
+  padding:40px 20px 60px;
+  display:flex;justify-content:center;overflow-x:auto;
+  min-height:calc(100vh - 52px - 26px - 30px);
+}
+#tree-root{display:flex;flex-direction:column;align-items:center;}
+
+/* ── NODE ── */
+.node-wrap{display:flex;flex-direction:column;align-items:center;position:relative;}
+.node-row{display:flex;align-items:flex-start;justify-content:center;gap:12px;position:relative;}
+
+.node{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 14px;border-radius:8px;
+  border:1.5px solid var(--bdr2);
+  background:var(--surf2);
+  font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;
+  color:var(--txt);
+  cursor:pointer;transition:all .12s;position:relative;
+  white-space:nowrap;user-select:none;
+  box-shadow:0 2px 8px rgba(0,0,0,.25);
+}
+.node:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.35);border-color:var(--bdr3);}
+.node.collapsed .node-name::after{content:'  +';color:var(--txt3);font-size:10px;}
+.node .type-chip{
+  display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:4px;
+  font-size:8px;font-weight:700;letter-spacing:.3px;
+}
+.node .state-chip{
+  display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:4px;
+  font-size:8px;font-weight:700;letter-spacing:.3px;
+}
+.node .meta{font-size:10px;color:var(--txt3);font-weight:400;}
+.node .pid{color:var(--txt2);font-size:10px;}
+.node .ts{font-size:9px;color:var(--txt3);}
+
+/* Type colors */
+.node.type-init{background:var(--init-bg);border-color:var(--init-bd);color:var(--init-tx);}
+.node.type-sys {background:var(--sys-bg); border-color:var(--sys-bd); color:var(--sys-tx);}
+.node.type-usr {background:var(--usr-bg); border-color:var(--usr-bd); color:var(--usr-tx);}
+.node.type-svc {background:var(--svc-bg); border-color:var(--svc-bd); color:var(--svc-tx);}
+.node.type-kern{background:var(--kern-bg);border-color:var(--kern-bd);color:var(--kern-tx);}
+
+.node.dim{opacity:.2;}
+.node.flash{animation:flash .8s ease-out;}
+@keyframes flash{0%{box-shadow:0 0 0 4px var(--acc);}100%{box-shadow:0 0 0 0 transparent;}}
+
+/* ── CONNECTORS ── */
+.connector-wrap{display:flex;flex-direction:column;align-items:center;height:28px;position:relative;}
+.connector-v{
+  width:1.5px;height:14px;background:var(--line);
+}
+.connector-h{
+  position:absolute;top:14px;height:1.5px;background:var(--line);
+}
+.connector-fork{
+  position:absolute;top:14px;width:1.5px;height:14px;background:var(--line);
+}
+
+/* ── CHILDREN ROW ── */
+.children-row{display:flex;align-items:flex-start;gap:0;position:relative;}
+
+/* ── DETAIL PANEL ── */
+#det{
+  position:fixed;top:14px;right:14px;width:280px;
+  background:var(--surf);border:1px solid var(--bdr2);
+  border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,.55);
+  opacity:0;transform:translateX(10px);pointer-events:none;
+  transition:opacity .18s,transform .18s;z-index:50;overflow:hidden;
+}
+#det.show{opacity:1;transform:translateX(0);pointer-events:all;}
+.det-top{
+  padding:11px 13px 9px;border-bottom:1px solid var(--bdr);
+  display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+}
+.det-name{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;color:var(--txt);word-break:break-all;line-height:1.3;}
+.det-badge{font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:700;padding:3px 7px;border-radius:4px;flex-shrink:0;margin-top:1px;}
+.det-body{padding:7px 13px 9px;}
+.dr{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;border-bottom:1px solid var(--bdr);}
+.dr:last-child{border-bottom:none;}
+.dk{font-size:10px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:.4px;flex-shrink:0;}
+.dv{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--txt);text-align:right;word-break:break-all;}
+.det-cmd{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--txt2);line-height:1.5;margin:0 13px 4px;padding:6px 9px;background:var(--surf2);border:1px solid var(--bdr);border-radius:5px;word-break:break-all;}
+.det-actions{padding:8px 13px 11px;display:flex;gap:6px;border-top:1px solid var(--bdr);}
+.det-actions button{flex:1;height:28px;font-size:11px;justify-content:center;}
+
+/* ── KILL MODAL ── */
+#kill-modal{
+  position:fixed;inset:0;background:rgba(8,11,16,.82);
+  display:none;align-items:center;justify-content:center;z-index:200;
+  backdrop-filter:blur(3px);
+}
+#kill-modal.show{display:flex;}
+.km-box{
+  background:var(--surf);border:1px solid var(--bdr2);border-radius:8px;
+  padding:22px 24px;max-width:340px;width:90%;
+  box-shadow:0 16px 48px rgba(0,0,0,.6);
+}
+.km-title{font-weight:700;font-size:15px;color:var(--txt);margin-bottom:6px;}
+.km-body{font-size:12px;color:var(--txt2);margin-bottom:6px;line-height:1.6;}
+.km-pid{font-family:'IBM Plex Mono',monospace;color:var(--red);font-weight:700;}
+.km-result{font-family:'IBM Plex Mono',monospace;font-size:11px;padding:7px 10px;border-radius:5px;margin-bottom:14px;display:none;}
+.km-result.ok{background:#14532d;color:#4ade80;display:block;}
+.km-result.err{background:#4a1010;color:#f87171;display:block;}
+.km-btns{display:flex;gap:8px;justify-content:flex-end;}
+.km-btns button{height:30px;font-size:12px;}
+
+/* ── SEARCH RESULTS ── */
+#srch-results{
+  position:fixed;top:60px;left:14px;width:240px;
+  background:var(--surf);border:1px solid var(--bdr2);border-radius:8px;
+  box-shadow:0 8px 32px rgba(0,0,0,.5);z-index:50;overflow:hidden;
+  display:none;max-height:300px;overflow-y:auto;
+}
+#srch-results.show{display:block;}
+.sr-header{padding:8px 12px;font-size:10px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--bdr);}
+.sr-item{padding:7px 12px;cursor:pointer;border-bottom:1px solid var(--bdr);transition:background .1s;}
+.sr-item:last-child{border-bottom:none;}
+.sr-item:hover{background:var(--surf2);}
+.sr-name{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:var(--txt);}
+.sr-name mark{background:#1d4ed8;color:#bfdbfe;border-radius:2px;padding:0 1px;}
+.sr-meta{font-size:10px;color:var(--txt3);font-family:'IBM Plex Mono',monospace;margin-top:1px;}
+
+/* ── LOADING ── */
+#lov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--bg);z-index:200;transition:opacity .3s;}
+#lov.done{opacity:0;pointer-events:none;}
+.ring{width:34px;height:34px;border-radius:50%;border:3px solid var(--bdr2);border-top-color:var(--acc);animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ring-txt{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--txt3);}
+
+#emp{display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--txt3);font-size:12px;padding:60px 20px;}
+#emp.show{display:flex;}
+
+/* ── RESPONSIVE ── */
+@media (max-width:900px){
+  .tg:not(:first-child):not(:nth-child(2)){display:none;}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="hdr">
+  <div class="logo">
+    <div class="logo-icon">ps</div>
+    <div><div class="logo-name">PSTree</div><div class="logo-sub">Process Tree Viewer</div></div>
+  </div>
+
+  <div class="tg">
+    <div class="sw">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" id="srch" placeholder="Search name or PID…" oninput="onSearch(this.value)" onfocus="showResults()" autocomplete="off">
+      <span class="sw-count" id="srch-count"></span>
+      <button class="sq sw-clear" id="srch-clear" onclick="clearSearch()" title="Clear search">×</button>
+    </div>
+  </div>
+
+  <div class="tg">
+    <span class="tg-lbl">Show</span>
+    <button class="on" id="tog-pid"   onclick="togOpt('pid',this)">PIDs</button>
+    <button           id="tog-state" onclick="togOpt('state',this)">States</button>
+    <button           id="tog-user"  onclick="togOpt('user',this)">Users</button>
+    <button class="on" id="tog-ts"   onclick="togOpt('ts',this)">Timestamps</button>
+  </div>
+
+  <div class="tg">
+    <button onclick="expandAll()">▷ Expand all</button>
+    <button onclick="collapseAll()">▽ Collapse all</button>
+  </div>
+
+  <div class="tg">
+    <span class="tg-lbl">Refresh</span>
+    <button class="on ref" data-s="3"  onclick="setRef(3)">3s</button>
+    <button      class="ref" data-s="10" onclick="setRef(10)">10s</button>
+    <button      class="ref" data-s="0"  onclick="setRef(0)">Off</button>
+    <button class="sq" onclick="doRefresh()" title="Refresh now">↺</button>
+  </div>
+
+  <div class="tg">
+    <button id="thm" onclick="toggleTheme()">☀ Light</button>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div id="sb">
+  <div class="sb-left">
+    <div class="dot loading" id="dot"></div>
+    <span class="sb-msg" id="sb-msg">Connecting to server…</span>
+  </div>
+  <div class="sb-right">
+    <div class="sb-stat">Processes <b id="st-p">—</b></div>
+    <div class="sb-stat">Running <b id="st-r" class="run">—</b></div>
+    <div class="sb-stat">Sleeping <b id="st-s">—</b></div>
+    <div class="sb-stat">Zombie <b id="st-z" class="zmb">—</b></div>
+    <div class="sb-stat">Depth <b id="st-d">—</b></div>
+    <div class="sb-stat">Fetch <b id="st-ms">—</b></div>
+  </div>
+</div>
+
+<!-- LEGEND -->
+<div id="leg">
+  <div class="lg">
+    <span class="lg-title">Node type</span>
+    <div class="lg-item"><span class="chip" style="background:var(--init-bg);border-color:var(--init-bd);color:var(--init-tx)">INIT</span>systemd</div>
+    <div class="lg-item"><span class="chip" style="background:var(--sys-bg);border-color:var(--sys-bd);color:var(--sys-tx)">SYS</span>Daemon</div>
+    <div class="lg-item"><span class="chip" style="background:var(--usr-bg);border-color:var(--usr-bd);color:var(--usr-tx)">APP</span>User</div>
+    <div class="lg-item"><span class="chip" style="background:var(--svc-bg);border-color:var(--svc-bd);color:var(--svc-tx)">SVC</span>Desktop</div>
+    <div class="lg-item"><span class="chip" style="background:var(--kern-bg);border-color:var(--kern-bd);color:var(--kern-tx)">[KRN]</span>Kernel</div>
+  </div>
+  <div class="lg">
+    <span class="lg-title">State</span>
+    <div class="lg-item"><span class="chip" style="background:var(--s-R-bg);color:var(--s-R-tx)">RUN</span>Running</div>
+    <div class="lg-item"><span class="chip" style="background:var(--s-S-bg);color:var(--s-S-tx)">SLP</span>Sleeping</div>
+    <div class="lg-item"><span class="chip" style="background:var(--s-D-bg);color:var(--s-D-tx)">DSK</span>Disk wait</div>
+    <div class="lg-item"><span class="chip" style="background:var(--s-Z-bg);color:var(--s-Z-tx)">ZMB</span>Zombie</div>
+    <div class="lg-item"><span class="chip" style="background:var(--s-I-bg);color:var(--s-I-tx)">IDL</span>Idle</div>
+  </div>
+  <div class="lg">
+    <span class="lg-title">Controls</span>
+    <span style="font-size:11px;color:var(--txt3)">Click = collapse/expand &nbsp;·&nbsp; Hover = info panel &nbsp;·&nbsp; Scroll = pan</span>
+  </div>
+</div>
+
+<!-- TREE -->
+<div id="tree-wrap">
+  <div id="tree-root"></div>
+  <div id="emp">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".4"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    No matching processes
+  </div>
+</div>
+
+<!-- Detail panel -->
+<div id="det">
+  <div class="det-top">
+    <div class="det-name" id="d-name">—</div>
+    <div class="det-badge" id="d-sbadge">—</div>
+  </div>
+  <div class="det-body">
+    <div class="dr"><span class="dk">PID</span>      <span class="dv" id="d-pid">—</span></div>
+    <div class="dr"><span class="dk">Parent PID</span><span class="dv" id="d-ppid">—</span></div>
+    <div class="dr"><span class="dk">User</span>      <span class="dv" id="d-user">—</span></div>
+    <div class="dr"><span class="dk">State</span>     <span class="dv" id="d-state">—</span></div>
+    <div class="dr"><span class="dk">Started</span>   <span class="dv" id="d-start" style="font-size:10px">—</span></div>
+    <div class="dr"><span class="dk">Children</span>  <span class="dv" id="d-kids">—</span></div>
+    <div class="dr"><span class="dk">Type</span>      <span class="dv" id="d-type">—</span></div>
+  </div>
+  <div class="det-cmd" id="d-cmd">—</div>
+  <div class="det-actions">
+    <button onclick="killSelected(15)" title="Send SIGTERM — graceful stop">⛔ Kill (TERM)</button>
+    <button class="danger" onclick="killSelected(9)" title="Send SIGKILL — force stop">💀 Force Kill</button>
+  </div>
+</div>
+
+<!-- Search results dropdown -->
+<div id="srch-results">
+  <div class="sr-header" id="sr-header">Results</div>
+  <div id="sr-list"></div>
+</div>
+
+<!-- Kill confirm modal -->
+<div id="kill-modal">
+  <div class="km-box">
+    <div class="km-title">⚠ Confirm Kill</div>
+    <div class="km-body" id="km-body">—</div>
+    <div class="km-result" id="km-result"></div>
+    <div class="km-btns">
+      <button onclick="closeKillModal()">Cancel</button>
+      <button class="danger" id="km-confirm" onclick="doKill()">Confirm Kill</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loading overlay -->
+<div id="lov"><div class="ring"></div><div class="ring-txt">Loading process tree…</div></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════════════════════════════════════
+const API = 'http://127.0.0.1:7878';
+let TREE = null, liveMode = false;
+let filterText = '';
+let refSec = 3, refTimer = null;
+const collapsed = new Set();
+const opts = { pid:true, state:false, user:false, ts:true };
+
+let selectedPid = null;
+let killPid = null, killSig = null;
+
+// ══════════════════════════════════════════════════════════════════════════
+// DEMO DATA
+// ══════════════════════════════════════════════════════════════════════════
+const _N=Date.now();
+const ago=s=>new Date(_N-s*1000).toISOString().replace('T',' ').slice(0,19);
+const DEMO={name:'systemd',pid:1,ppid:0,user:'root',cmd:'systemd --system',state:'S',start:ago(86400*3),children:[
+  {name:'systemd-journald',pid:234,ppid:1,user:'root',cmd:'/lib/systemd/systemd-journald',state:'S',start:ago(86000),children:[]},
+  {name:'NetworkManager',pid:678,ppid:1,user:'root',cmd:'/usr/sbin/NetworkManager',state:'S',start:ago(86300),children:[
+    {name:'dhclient',pid:712,ppid:678,user:'root',cmd:'dhclient eth0',state:'S',start:ago(86200),children:[]},
+  ]},
+  {name:'sshd',pid:891,ppid:1,user:'root',cmd:'/usr/sbin/sshd -D',state:'S',start:ago(86100),children:[
+    {name:'sshd',pid:4201,ppid:891,user:'root',cmd:'sshd: alice [priv]',state:'S',start:ago(3600),children:[
+      {name:'bash',pid:4203,ppid:4201,user:'alice',cmd:'-bash',state:'S',start:ago(3590),children:[
+        {name:'vim',pid:5310,ppid:4203,user:'alice',cmd:'vim server.py',state:'S',start:ago(900),children:[]},
+        {name:'python3',pid:5311,ppid:4203,user:'alice',cmd:'python3 app.py',state:'R',start:ago(600),children:[]},
+      ]},
+    ]},
+    {name:'sshd',pid:4202,ppid:891,user:'root',cmd:'sshd: bob [priv]',state:'S',start:ago(1800),children:[
+      {name:'bash',pid:4204,ppid:4202,user:'bob',cmd:'-bash',state:'S',start:ago(1790),children:[
+        {name:'node',pid:5500,ppid:4204,user:'bob',cmd:'node server.js',state:'R',start:ago(300),children:[]},
+      ]},
+    ]},
+  ]},
+  {name:'cron',pid:945,ppid:1,user:'root',cmd:'/usr/sbin/cron -f',state:'S',start:ago(86000),children:[
+    {name:'sh',pid:7001,ppid:945,user:'root',cmd:'sh -c backup',state:'R',start:ago(45),children:[
+      {name:'rsync',pid:7010,ppid:7001,user:'root',cmd:'rsync -avz /data',state:'D',start:ago(40),children:[]},
+    ]},
+  ]},
+  {name:'nginx',pid:1200,ppid:1,user:'root',cmd:'nginx: master process',state:'S',start:ago(7200),children:[
+    {name:'nginx',pid:1201,ppid:1200,user:'www-data',cmd:'nginx: worker',state:'R',start:ago(7190),children:[]},
+    {name:'nginx',pid:1202,ppid:1200,user:'www-data',cmd:'nginx: worker',state:'S',start:ago(7190),children:[]},
+    {name:'nginx',pid:1203,ppid:1200,user:'www-data',cmd:'nginx: worker',state:'S',start:ago(7190),children:[]},
+  ]},
+  {name:'mysqld',pid:1100,ppid:1,user:'mysql',cmd:'/usr/sbin/mysqld',state:'S',start:ago(86000),children:[
+    {name:'[mysqld]',pid:1101,ppid:1100,user:'mysql',cmd:'',state:'I',start:ago(86000),children:[]},
+  ]},
+  {name:'dockerd',pid:1300,ppid:1,user:'root',cmd:'/usr/bin/dockerd',state:'S',start:ago(43200),children:[
+    {name:'containerd',pid:1301,ppid:1300,user:'root',cmd:'containerd',state:'S',start:ago(43200),children:[
+      {name:'containerd-shim',pid:1400,ppid:1301,user:'root',cmd:'containerd-shim',state:'S',start:ago(3600),children:[
+        {name:'redis-server',pid:1401,ppid:1400,user:'redis',cmd:'redis-server *:6379',state:'S',start:ago(3600),children:[]},
+      ]},
+    ]},
+  ]},
+  {name:'[kworker/0]',pid:50,ppid:1,user:'root',cmd:'',state:'I',start:ago(86400*3),children:[]},
+  {name:'[kworker/1]',pid:51,ppid:1,user:'root',cmd:'',state:'I',start:ago(86400*3),children:[]},
+]};
+
+// ══════════════════════════════════════════════════════════════════════════
+// DATA LAYER
+// ══════════════════════════════════════════════════════════════════════════
+async function fetchTree() {
+  try {
+    const r=await fetch(`${API}/api/tree`,{signal:AbortSignal.timeout(2500)});
+    if(!r.ok) throw new Error();
+    const d=await r.json();
+    if(d.error) throw new Error(d.error);
+    TREE=d.tree; liveMode=true;
+    setSB('live',`🟢  Live  ·  ${d.ts}  ·  ${d.elapsed_ms} ms`);
+    document.getElementById('st-ms').textContent=d.elapsed_ms+' ms';
+    return true;
+  } catch {
+    if(!TREE) TREE=DEMO;
+    liveMode=false;
+    setSB('offline','⚠  Server offline — demo data.  Run: python3 pstree_server.py');
+    return false;
+  }
+}
+
+function setSB(type,msg){
+  document.getElementById('dot').className='dot '+type;
+  const el=document.getElementById('sb-msg');
+  el.className='sb-msg '+type; el.textContent=msg;
+}
+
+function updateStats(){
+  if(!TREE) return;
+  let p=0,r=0,s=0,z=0,dep=0;
+  const w=(n,d)=>{
+    p++;dep=Math.max(dep,d);
+    if(n.state==='R')r++;else if(n.state==='Z')z++;else s++;
+    (n.children||[]).forEach(c=>w(c,d+1));
+  };
+  w(TREE,0);
+  document.getElementById('st-p').textContent=p;
+  document.getElementById('st-r').textContent=r;
+  document.getElementById('st-s').textContent=s;
+  document.getElementById('st-z').textContent=z;
+  document.getElementById('st-d').textContent=dep;
+}
+
+async function doRefresh(){
+  clearTimeout(refTimer);
+  setSB('loading','Refreshing…');
+  document.getElementById('dot').className='dot loading';
+  const ok=await fetchTree();
+  updateStats(); renderTree(); if(ok) scheduleRef();
+}
+function scheduleRef(){
+  clearTimeout(refTimer);
+  if(refSec>0&&liveMode) refTimer=setTimeout(doRefresh,refSec*1000);
+}
+function setRef(s){
+  refSec=s;
+  document.querySelectorAll('.ref').forEach(b=>b.classList.toggle('on',+b.dataset.s===s));
+  clearTimeout(refTimer);
+  if(s>0&&liveMode) scheduleRef();
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// NODE CLASSIFICATION
+// ══════════════════════════════════════════════════════════════════════════
+const SYS_D=new Set(['systemd-journal','systemd-logind','systemd-oomd','systemd-resolve','systemd-timesyn','systemd-udevd','systemd-networkd','dbus-daemon','polkitd','udisksd','upowerd','bluetoothd','avahi-daemon','rsyslogd','cron','atd','sshd','NetworkManager','wpa_supplicant','rtkit-daemon','snapd','fwupd','colord','ModemManager','accounts-daemon','cups-browsed','cupsd','power-profiles-','kerneloops','vmware-authdlau','vmware-usbarbit','switcheroo-cont','mysqld','postgres','apache2','nginx','redis-server','mongod','containerd','dockerd','unattended-upgr','update-notifier']);
+const SVC_D=new Set(['gdm3','gdm-session-wor','gdm-x-session','ibus-daemon','ibus-x11','at-spi-bus-laun','at-spi2-registr','dconf-service','dunst','evolution-alarm','evolution-addre','evolution-calen','evolution-sourc','gnome-keyring-d','goa-daemon','goa-identity-se','gvfsd','gvfsd-fuse','xdg-desktop-por','xdg-document-po','xdg-permission-','snapd-desktop-i','wireplumber','pipewire','pipewire-pulse','obexd','gnome-remote-de','gnome-session','gnome-shell','ibus-dconf','ibus-engine-sim','ibus-extension-','ibus-ui-gtk3','ibus-portal','blueman-applet','blueman-tray','agent','applet.py']);
+
+function classify(n){
+  if(n.pid===1||n.name==='systemd') return 'init';
+  if(n.name.startsWith('[')||n.name.startsWith('{')) return 'kern';
+  if(n.name.startsWith('systemd-')) return 'sys';
+  if(SYS_D.has(n.name)) return 'sys';
+  if(SVC_D.has(n.name)) return 'svc';
+  if(n.user==='root') return 'sys';
+  return 'usr';
+}
+
+const TS={
+  init:{bg:'var(--init-bg)',bd:'var(--init-bd)',tx:'var(--init-tx)',lbl:'INIT',full:'Init process (PID 1)'},
+  sys: {bg:'var(--sys-bg)', bd:'var(--sys-bd)', tx:'var(--sys-tx)', lbl:'SYS', full:'System daemon'},
+  usr: {bg:'var(--usr-bg)', bd:'var(--usr-bd)', tx:'var(--usr-tx)', lbl:'APP', full:'User application'},
+  svc: {bg:'var(--svc-bg)', bd:'var(--svc-bd)', tx:'var(--svc-tx)', lbl:'SVC', full:'Desktop service'},
+  kern:{bg:'var(--kern-bg)',bd:'var(--kern-bd)',tx:'var(--kern-tx)',lbl:'KRN',full:'Kernel thread'},
+};
+const SS={
+  R:{bg:'var(--s-R-bg)',tx:'var(--s-R-tx)',lbl:'RUN',full:'Running'},
+  S:{bg:'var(--s-S-bg)',tx:'var(--s-S-tx)',lbl:'SLP',full:'Sleeping'},
+  D:{bg:'var(--s-D-bg)',tx:'var(--s-D-tx)',lbl:'DSK',full:'Disk wait'},
+  Z:{bg:'var(--s-Z-bg)',tx:'var(--s-Z-tx)',lbl:'ZMB',full:'Zombie'},
+  T:{bg:'var(--s-D-bg)',tx:'var(--s-D-tx)',lbl:'STP',full:'Stopped'},
+  I:{bg:'var(--s-I-bg)',tx:'var(--s-I-tx)',lbl:'IDL',full:'Idle'},
+};
+const ss=s=>SS[s]||SS['S'];
+
+// ══════════════════════════════════════════════════════════════════════════
+// SEARCH
+// ══════════════════════════════════════════════════════════════════════════
+const mf=n=>!filterText||n.name.toLowerCase().includes(filterText.toLowerCase())||String(n.pid).includes(filterText);
+const stm=n=>mf(n)||(n.children||[]).some(stm);
+
+let searchMatches=[];
+
+function collectMatches(n,arr=[]){
+  if(mf(n)) arr.push(n);
+  (n.children||[]).forEach(c=>collectMatches(c,arr));
+  return arr;
+}
+
+function onSearch(v){
+  filterText=v.trim();
+  document.getElementById('srch-clear').classList.toggle('show',!!filterText);
+  if(filterText){ collapsed.clear(); }
+  renderTree();
+  updateSearchResults();
+}
+
+function updateSearchResults(){
+  const panel=document.getElementById('srch-results');
+  const list=document.getElementById('sr-list');
+  const header=document.getElementById('sr-header');
+  const countEl=document.getElementById('srch-count');
+
+  if(!filterText||!TREE){ panel.classList.remove('show'); countEl.textContent=''; return; }
+
+  searchMatches=collectMatches(TREE);
+  countEl.textContent=searchMatches.length ? `${searchMatches.length} found` : '';
+
+  if(!searchMatches.length){
+    list.innerHTML='<div style="padding:10px 12px;font-size:11px;color:var(--txt3)">No results</div>';
+    panel.classList.add('show');
+    header.textContent='No results';
+    return;
+  }
+
+  header.textContent=`${searchMatches.length} result${searchMatches.length>1?'s':''}`;
+  const q=filterText.toLowerCase();
+  list.innerHTML=searchMatches.slice(0,20).map(n=>{
+    const re=new RegExp(`(${filterText.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+    const hi=n.name.replace(re,'<mark>$1</mark>');
+    const t=TS[classify(n)];
+    return `<div class="sr-item" onclick="jumpToNode(${n.pid})">
+      <div class="sr-name">${hi} <span style="font-size:9px;padding:1px 5px;border-radius:3px;background:${t.bd};color:${t.tx}">${t.lbl}</span></div>
+      <div class="sr-meta">PID ${n.pid} · ${n.user||'?'} · ${ss(n.state||'S').lbl}</div>
+    </div>`;
+  }).join('');
+  if(searchMatches.length>20) list.innerHTML+=`<div style="padding:6px 12px;font-size:10px;color:var(--txt3)">… and ${searchMatches.length-20} more</div>`;
+  panel.classList.add('show');
+}
+
+function showResults(){ if(filterText) updateSearchResults(); }
+
+function clearSearch(){
+  filterText='';
+  document.getElementById('srch').value='';
+  document.getElementById('srch-clear').classList.remove('show');
+  document.getElementById('srch-count').textContent='';
+  document.getElementById('srch-results').classList.remove('show');
+  renderTree();
+}
+
+function jumpToNode(pid){
+  document.getElementById('srch-results').classList.remove('show');
+  expandPathTo(TREE, pid);
+  renderTree();
+  setTimeout(()=>{
+    const el=document.querySelector(`[data-pid="${pid}"]`);
+    if(el){ el.scrollIntoView({behavior:'smooth',block:'center',inline:'center'}); el.classList.add('flash');
+      setTimeout(()=>el.classList.remove('flash'),800); }
+  },50);
+}
+
+function expandPathTo(n,targetPid,path=[]){
+  if(n.pid===targetPid){ path.forEach(p=>collapsed.delete(p.pid)); return true; }
+  for(const c of(n.children||[])){
+    if(expandPathTo(c,targetPid,[...path,n])) return true;
+  }
+  return false;
+}
+
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#srch-results')&&!e.target.closest('.sw'))
+    document.getElementById('srch-results').classList.remove('show');
+});
+
+// ══════════════════════════════════════════════════════════════════════════
+// KILL
+// ══════════════════════════════════════════════════════════════════════════
+function killSelected(sig){
+  if(!selectedPid){ alert('Hover over a process node first, then click Kill.'); return; }
+  if(!liveMode){ alert('Kill requires live server connection.\nRun: python3 pstree_server.py'); return; }
+  const n=findN(TREE,selectedPid);
+  if(!n) return;
+  killPid=selectedPid; killSig=sig;
+  const sigName=sig===9?'SIGKILL (force)':'SIGTERM (graceful)';
+  document.getElementById('km-body').innerHTML=
+    `Kill process <span class="km-pid">${n.name}</span> (PID <span class="km-pid">${n.pid}</span>)?<br>Signal: <b>${sigName}</b>`;
+  document.getElementById('km-result').className='km-result';
+  document.getElementById('km-result').textContent='';
+  document.getElementById('km-confirm').style.display='';
+  document.getElementById('kill-modal').classList.add('show');
+}
+
+async function doKill(){
+  if(!killPid) return;
+  document.getElementById('km-confirm').style.display='none';
+  try {
+    const r=await fetch(`${API}/api/kill?pid=${killPid}&signal=${killSig}`,{signal:AbortSignal.timeout(3000)});
+    const d=await r.json();
+    const res=document.getElementById('km-result');
+    if(d.ok){
+      res.textContent=`✓ Signal sent to PID ${killPid}`;
+      res.className='km-result ok';
+      setTimeout(()=>{ closeKillModal(); doRefresh(); },1000);
+    } else {
+      res.textContent=`✗ ${d.error}`;
+      res.className='km-result err';
+      document.getElementById('km-confirm').style.display='';
+    }
+  } catch {
+    const res=document.getElementById('km-result');
+    res.textContent='✗ Could not reach server';
+    res.className='km-result err';
+    document.getElementById('km-confirm').style.display='';
+  }
+}
+
+function closeKillModal(){
+  document.getElementById('kill-modal').classList.remove('show');
+  killPid=null; killSig=null;
+}
+
+document.getElementById('kill-modal').addEventListener('click',e=>{
+  if(e.target===e.currentTarget) closeKillModal();
+});
+
+// ══════════════════════════════════════════════════════════════════════════
+// DOM RENDER — Stable top-down tree with CSS connectors
+// ══════════════════════════════════════════════════════════════════════════
+function makeLabel(n){
+  let p=[n.name];
+  if(opts.pid)  p.push(`<span class="pid">[${n.pid}]</span>`);
+  if(opts.user&&n.user) p.push(`<span class="meta">(${n.user})</span>`);
+  return p.join(' ');
+}
+
+function renderNode(n){
+  const cls=classify(n);
+  const t=TS[cls];
+  const ste=ss(n.state||'S');
+  const lbl=makeLabel(n);
+  const isH=filterText&&mf(n);
+  const isSel=n.pid===selectedPid;
+  const isC=collapsed.has(n.pid);
+  const kids=(n.children||[]).filter(stm);
+  const hasKids=kids.length>0;
+  const dim=filterText&&!mf(n)&&!stm(n);
+
+  // Build node HTML
+  let html=`<div class="node type-${cls}${dim?' dim':''}${isSel?' flash':''}${isC&&hasKids?' collapsed':''}" 
+    data-pid="${n.pid}" onclick="onNC(${n.pid})" onmouseenter="onNE(${n.pid})" onmouseleave="onNL()">`;
+  html+=`<span class="node-name">${lbl}</span>`;
+  if(opts.state){
+    html+=`<span class="state-chip" style="background:${ste.bg};color:${ste.tx}">${ste.lbl}</span>`;
+  }
+  html+=`<span class="type-chip" style="background:${t.bd};color:${t.tx}">${t.lbl}</span>`;
+  if(isC&&hasKids){
+    html+=`<span class="meta">+${kids.length}</span>`;
+  }
+  html+='</div>';
+
+  // Timestamp below
+  if(opts.ts&&n.start){
+    html+=`<div class="ts" style="margin-top:2px;text-align:center;font-size:9px;color:var(--txt3);opacity:${dim?0.2:1}">${n.start}</div>`;
+  }
+
+  return html;
+}
+
+function renderTreeNode(n, isRoot=false){
+  const kids=(n.children||[]).filter(stm);
+  const isC=collapsed.has(n.pid);
+  const hasVisibleKids=!isC&&kids.length>0;
+
+  let html='<div class="node-wrap">';
+
+  // Connector from parent (not for root)
+  if(!isRoot){
+    html+='<div class="connector-wrap"><div class="connector-v"></div></div>';
+  }
+
+  // The node itself
+  html+=renderNode(n);
+
+  // Children
+  if(hasVisibleKids){
+    html+='<div class="connector-wrap" style="height:24px;">';
+    // Horizontal bar spanning all children
+    html+='<div class="connector-v" style="height:12px;"></div>';
+    html+='</div>';
+
+    html+='<div class="children-row">';
+    for(let i=0;i<kids.length;i++){
+      html+='<div style="display:flex;flex-direction:column;align-items:center;">';
+      // Fork connector for each child
+      html+='<div style="position:relative;width:100%;height:12px;">';
+      // Horizontal line
+      const isFirst=i===0;
+      const isLast=i===kids.length-1;
+      if(kids.length===1){
+        html+='<div style="position:absolute;left:50%;top:0;width:1.5px;height:12px;background:var(--line);transform:translateX(-50%);"></div>';
+      } else {
+        if(isFirst){
+          html+='<div style="position:absolute;left:50%;right:0;top:0;height:1.5px;background:var(--line);"></div>';
+          html+='<div style="position:absolute;left:50%;top:0;width:1.5px;height:12px;background:var(--line);transform:translateX(-50%);"></div>';
+        } else if(isLast){
+          html+='<div style="position:absolute;left:0;right:50%;top:0;height:1.5px;background:var(--line);"></div>';
+          html+='<div style="position:absolute;left:50%;top:0;width:1.5px;height:12px;background:var(--line);transform:translateX(-50%);"></div>';
+        } else {
+          html+='<div style="position:absolute;left:0;right:0;top:0;height:1.5px;background:var(--line);"></div>';
+          html+='<div style="position:absolute;left:50%;top:0;width:1.5px;height:12px;background:var(--line);transform:translateX(-50%);"></div>';
+        }
+      }
+      html+='</div>';
+      html+=renderTreeNode(kids[i]);
+      html+='</div>';
+    }
+    html+='</div>';
+  }
+
+  html+='</div>';
+  return html;
+}
+
+function renderTree(){
+  if(!TREE) return;
+  document.getElementById('lov').classList.add('done');
+  const root=document.getElementById('tree-root');
+  const vis=(TREE.children||[]).some(stm)||mf(TREE);
+  document.getElementById('emp').classList.toggle('show',!vis&&!!filterText);
+  if(!vis&&!!filterText){ root.innerHTML=''; return; }
+  root.innerHTML=renderTreeNode(TREE, true);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// INTERACTIONS
+// ══════════════════════════════════════════════════════════════════════════
+function findN(n,pid){
+  if(n.pid===pid) return n;
+  for(const c of(n.children||[])){const r=findN(c,pid);if(r)return r;}
+  return null;
+}
+
+function onNC(pid){
+  if(pid===1) return;
+  collapsed.has(pid)?collapsed.delete(pid):collapsed.add(pid);
+  renderTree();
+}
+
+let _ht;
+function onNE(pid){
+  clearTimeout(_ht);
+  _ht=setTimeout(()=>{
+    const n=findN(TREE,pid); if(!n) return;
+    selectedPid=pid;
+    const t=TS[classify(n)]; const ste=ss(n.state||'S');
+    document.getElementById('d-name').textContent=n.name;
+    document.getElementById('d-pid').textContent=n.pid;
+    document.getElementById('d-ppid').textContent=n.ppid;
+    document.getElementById('d-user').textContent=n.user||'—';
+    document.getElementById('d-state').textContent=ste.full+` (${n.state||'S'})`;
+    document.getElementById('d-start').textContent=n.start||'—';
+    document.getElementById('d-kids').textContent=(n.children||[]).length;
+    document.getElementById('d-type').textContent=t.full;
+    document.getElementById('d-cmd').textContent=n.cmd||'—';
+    const b=document.getElementById('d-sbadge');
+    b.textContent=ste.lbl; b.style.background=ste.bg; b.style.color=ste.tx;
+    const showKill=pid!==1&&liveMode;
+    document.querySelector('.det-actions').style.display=showKill?'flex':'none';
+    document.getElementById('det').classList.add('show');
+    renderTree();
+  },80);
+}
+function onNL(){
+  clearTimeout(_ht);
+  _ht=setTimeout(()=>{
+    document.getElementById('det').classList.remove('show');
+  },400);
+}
+
+function togOpt(k,btn){ opts[k]=!opts[k]; btn.classList.toggle('on'); renderTree(); }
+function expandAll(){ collapsed.clear(); renderTree(); }
+function collapseAll(){
+  const a=n=>{if((n.children||[]).length){collapsed.add(n.pid);(n.children||[]).forEach(a);}};
+  (TREE.children||[]).forEach(a); renderTree();
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// THEME
+// ══════════════════════════════════════════════════════════════════════════
+function toggleTheme(){
+  const l=document.documentElement.dataset.theme==='light';
+  document.documentElement.dataset.theme=l?'dark':'light';
+  document.getElementById('thm').textContent=l?'☀ Light':'🌙 Dark';
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// BOOT
+// ══════════════════════════════════════════════════════════════════════════
+document.querySelector('.det-actions').style.display='none';
+
+(async()=>{
+  setSB('loading','Connecting to pstree_server.py…');
+  const ok=await fetchTree();
+  updateStats();
+  renderTree();
+  if(ok) scheduleRef();
+})();
+</script>
+</body>
+</html>
